@@ -1,18 +1,29 @@
-# AuraCast
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png" />
-  <img src="docs/screenshots/hero-light.png" alt="AuraCast pattern picker with 30 animated patterns" width="800" />
-</picture>
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg" />
+    <img src="docs/assets/logo-light.svg" alt="AuraCast logo" width="96" />
+  </picture>
+  <h1>AuraCast</h1>
+  <p><strong>Put your own images, GIFs and text on a round LED badge.</strong></p>
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/Manaiakalani/auracast" alt="MIT License" /></a>
+    <a href="https://manaiakalani.github.io/auracast/"><img src="https://img.shields.io/badge/demo-live-00f2ff.svg" alt="Live demo" /></a>
+  </p>
+  <p>
+    <a href="https://manaiakalani.github.io/auracast/">Live demo</a> &middot;
+    <a href="#quick-start">Quick start</a> &middot;
+    <a href="#features">Features</a> &middot;
+    <a href="#browser-support">Browser support</a> &middot;
+    <a href="#development">Development</a> &middot;
+    <a href="./PROTOCOL.md">Protocol</a>
+  </p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png" />
+    <img src="docs/screenshots/hero-light.png" alt="AuraCast pattern picker with 30 animated patterns" width="800" />
+  </picture>
+</div>
 
 Upload custom images, GIFs, animations, scrolling text, patterns, and QR codes: straight from your browser. No app store. No USB cable. No account.
-
-**[Live demo](https://manaiakalani.github.io/auracast/)**
-
-<p>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Manaiakalani/auracast" alt="MIT License" /></a>
-  <a href="https://manaiakalani.github.io/auracast/"><img src="https://img.shields.io/badge/demo-live-00f2ff.svg" alt="Live demo" /></a>
-</p>
 
 ---
 
@@ -20,7 +31,12 @@ Upload custom images, GIFs, animations, scrolling text, patterns, and QR codes: 
 >
 > The round LED smart badges sold on **Amazon**, **AliExpress**, **Temu**, and **TikTok Shop** as:
 >
+> <details>
+> <summary>Names these badges are sold under</summary>
+>
 > **E87** · **E92** · **L8** · **X9** · **LED Smart Badge** · **Anime Smart Badge** · **Anime LED Pin** · **Aura Badge** · **DIY Light Up Pin** · **Wearable Display Pin** · **Round LED Name Tag** · **Smart LED Bluetooth Pin** · **Akinokai Display Pin** · **384x384 Round Pin** · **Programmable LED Badge** · **Custom Image Pin** · **Anime LED Lapel Pin** · **HiBadge** · **Bluetooth LED Pin** · **Round OLED Badge**
+>
+> </details>
 >
 > ...all use the same Jieli BLE chip and speak the same protocol. If you have one of these, **AuraCast works with it.**
 >
@@ -102,7 +118,12 @@ If your badge is:
 
 ...it almost certainly works. All these listings use the same **Jieli BR23** chipset. Some listings say 384x384. AuraCast writes a 368x368 circle, which is the size this firmware displays.
 
-> **Not supported:** Square and rectangular scrolling-text badges (the old note cited 64x16 and 32x8 panels) use a different protocol. AuraCast does not speak it. The badge_magic repository this page used to link is gone, and there is no maintained project that clearly covers those two sizes. The closest living tools are for a different family, 11x44 and 12x48 LED name badges: [led-name-badge-ls32](https://github.com/fossasia/led-name-badge-ls32) and [Badge Magic](https://github.com/fossasia/badgemagic-app). They do not drive E87, E92, L8, or X9 round badges. Do not flash that firmware onto a round badge.
+<details>
+<summary><strong>Not supported:</strong> square and rectangular scrolling-text badges</summary>
+
+Square and rectangular scrolling-text badges (the old note cited 64x16 and 32x8 panels) use a different protocol. AuraCast does not speak it. The badge_magic repository this page used to link is gone, and there is no maintained project that clearly covers those two sizes. The closest living tools are for a different family, 11x44 and 12x48 LED name badges: [led-name-badge-ls32](https://github.com/fossasia/led-name-badge-ls32) and [Badge Magic](https://github.com/fossasia/badgemagic-app). They do not drive E87, E92, L8, or X9 round badges. Do not flash that firmware onto a round badge.
+
+</details>
 
 ---
 
@@ -156,7 +177,8 @@ python3 -m auracast_relay                  # or --lan for a phone
 
 Build `web/dist` first if you want the relay to serve the app. See [relay/README.md](relay/README.md). The unittest command talks to a simulated badge. A still image and the Painted Base loop were also sent to a physical E87.
 
-### Project Structure
+<details>
+<summary><strong>Project structure</strong></summary>
 
 ```
 auracast/
@@ -176,6 +198,7 @@ auracast/
 └── docs/screenshots/        ← App screenshots
 ```
 
+</details>
 ---
 
 ## Why Not Just Use the Zrun App?
