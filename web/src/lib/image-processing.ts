@@ -173,6 +173,33 @@ async function squareBitmapToJpeg(
  * Returns the smallest-quality batch that fits, or the lowest-quality batch
  * we attempted if even q=0.25 is too big (caller should warn the user).
  */
+function jpegPixelSize(jpeg: Uint8Array): { width: number; height: number } | null {
+  if (jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return null
+  let index = 2
+  while (index + 8 < jpeg.length) {
+    if (jpeg[index] !== 0xff) {
+      index += 1
+      continue
+    }
+    const marker = jpeg[index + 1]
+    if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      index += 2
+      continue
+    }
+    if (index + 4 > jpeg.length) return null
+    const segment = (jpeg[index + 2] << 8) | jpeg[index + 3]
+    if (segment < 2) return null
+    if ((marker === 0xc0 || marker === 0xc1 || marker === 0xc2) && index + 9 <= jpeg.length) {
+      return {
+        height: (jpeg[index + 5] << 8) | jpeg[index + 6],
+        width: (jpeg[index + 7] << 8) | jpeg[index + 8],
+      }
+    }
+    index += 2 + segment
+  }
+  return null
+}
+
 export async function fitJpegFramesToBudget(
   frames: Uint8Array[],
   width: number,
@@ -183,7 +210,12 @@ export async function fitJpegFramesToBudget(
   const aviOverhead = 6000 + frames.length * 24
   const budget = Math.max(0, maxBytes - aviOverhead)
   const currentTotal = frames.reduce((s, f) => s + f.length, 0)
-  if (currentTotal <= budget) {
+  // A frame that already fits the byte budget can still be the wrong
+  // pixel size. BG02 refuses a 368 header, and a 240 header full of 368
+  // JPEGs is not the file the phone sent. Re-encode those.
+  const pixel = frames.length > 0 ? jpegPixelSize(frames[0]) : null
+  const sizeMatches = pixel !== null && pixel.width === width && pixel.height === height
+  if (sizeMatches && currentTotal <= budget) {
     return { frames, quality: 1, totalBytes: currentTotal, fits: true }
   }
 
@@ -277,7 +309,7 @@ export async function previewBitmapsToAvi(
     await yieldToUi()
     if ((i + 1) % 25 === 0) log?.(`  Encoded ${i + 1}/${bitmaps.length} frames...`)
   }
-  const avi = buildMjpgAvi(frames, { fps })
+  const avi = buildMjpgAvi(frames, { fps, width: outputSize.width, height: outputSize.height })
   log?.(`AVI built from cache: ${formatBytes(avi.length)}`)
   return avi
 }

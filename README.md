@@ -13,6 +13,7 @@
     <a href="https://manaiakalani.github.io/auracast/">Live demo</a> &middot;
     <a href="#quick-start">Quick start</a> &middot;
     <a href="#features">Features</a> &middot;
+    <a href="#bg02">BG02</a> &middot;
     <a href="#browser-support">Browser support</a> &middot;
     <a href="#development">Development</a> &middot;
     <a href="./PROTOCOL.md">Protocol</a>
@@ -41,6 +42,8 @@ Upload custom images, GIFs, animations, scrolling text, patterns, and QR codes: 
 > ...all use the same Jieli BLE chip and speak the same protocol. If you have one of these, **AuraCast works with it.**
 >
 > The stock **Zrun** app (also shipped as "LED Badge", "HiBadge", "Badgy") is buggy, ad-filled, and barely works on iOS. AuraCast is the open-source replacement.
+>
+> A badge that advertises as **BG02** looks like these and is a different device. Different board, different screen, different app, different Bluetooth. See [BG02](#bg02).
 
 ---
 
@@ -118,12 +121,43 @@ If your badge is:
 
 ...it almost certainly works. All these listings use the same **Jieli BR23** chipset. Some listings say 384x384. AuraCast writes a 368x368 circle, which is the size this firmware displays.
 
+A badge named **BG02** can look like a match for that list and still be the LJ733 board in the next section.
+
 <details>
 <summary><strong>Not supported:</strong> square and rectangular scrolling-text badges</summary>
 
 Square and rectangular scrolling-text badges (the old note cited 64x16 and 32x8 panels) use a different protocol. AuraCast does not speak it. The badge_magic repository this page used to link is gone, and there is no maintained project that clearly covers those two sizes. The closest living tools are for a different family, 11x44 and 12x48 LED name badges: [led-name-badge-ls32](https://github.com/fossasia/led-name-badge-ls32) and [Badge Magic](https://github.com/fossasia/badgemagic-app). They do not drive E87, E92, L8, or X9 round badges. Do not flash that firmware onto a round badge.
 
 </details>
+
+---
+
+## BG02
+
+Some round badges advertise as **BG02**. They show up in the same AliExpress and Amazon searches as the E87 pins, and the case looks the same. The hardware and the software are their own thing.
+
+| | E87, E92, L8, X9 | BG02 |
+|---|---|---|
+| Board | Jieli, the chip those listings share | LJ733. A unit bought for this project reads LJ733_MB_V1.5, firmware V35922 |
+| Screen | 368×368 circle | 240×240 |
+| App in the box | Zrun, HiBadge, or LED Badge | SuperBand |
+| How AuraCast reaches it | Chrome talks to the badge directly | A computer runs the [Python relay](relay/README.md). The live website's Connect button does not list this badge |
+
+The relay can send a photo, a QR code, text, a pattern, a short GIF, or a short video. GIFs and video go out as a short animation file, which is the file this badge plays. Those sends were tried on a real BG02 and the badge accepted each one.
+
+The page at [manaiakalani.github.io/auracast](https://manaiakalani.github.io/auracast/) speaks the E87 protocol. This badge does not, so that page cannot drive it.
+
+On a computer with Bluetooth:
+
+```bash
+cd relay
+python3 -m pip install -r requirements.txt
+python3 -m auracast_relay
+```
+
+Open the address it prints. In Chrome, Edge, Brave, Arc, or Opera, add `?relay=1` so the page uses the relay and builds a 240 frame. Wake the badge with the side button, click **Connect**, then **Send**.
+
+If another supported badge is awake nearby, the relay connects to whichever name it sees first. Turn the other one off when you mean to talk to the BG02.
 
 ---
 
@@ -254,7 +288,7 @@ Built on their shoulders. Painted in Material 3. Shipped over MJPEG.
 **[AuraCast](https://manaiakalani.github.io/auracast/)**: the open badge uploader
 
 <sub>
-Keywords: E87 smart badge · E92 smart badge · L8 LED badge · X9 LED pin · round LED badge · anime badge app · LED smart pin · Zrun alternative · Zrun replacement · HiBadge alternative · Web Bluetooth badge · BLE LED badge · programmable LED pin · round OLED badge · anime LED lapel pin · Akinokai badge · Jieli badge · custom badge uploader · AuraCast
+Keywords: E87 smart badge · E92 smart badge · L8 LED badge · X9 LED pin · BG02 badge · LJ733 · SuperBand · round LED badge · anime badge app · LED smart pin · Zrun alternative · Zrun replacement · HiBadge alternative · Web Bluetooth badge · BLE LED badge · programmable LED pin · round OLED badge · anime LED lapel pin · Akinokai badge · Jieli badge · custom badge uploader · AuraCast
 </sub>
 
 </div>
