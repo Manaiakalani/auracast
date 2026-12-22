@@ -1,6 +1,6 @@
 # AuraCast Python relay
 
-Safari, Firefox, and iPhone cannot open a Web Bluetooth connection to an E87, E92, L8, or X9 badge. This process runs on a computer that has a Bluetooth radio and speaks the badge protocol for them. The browser talks to this process over HTTP. The phone does not talk to the badge.
+Safari, Firefox, and iPhone cannot open a Web Bluetooth connection to an E87, E92, L8, X9, or BG02 badge. This process runs on a computer that has a Bluetooth radio and speaks the badge protocol for them. The browser talks to this process over HTTP. The phone does not talk to the badge. BG02 is the LJ733 board: a 240×240 JPEG or a 240×240 AVI goes out on the Nordic UART, not the E87 Qix upload.
 
 The upload state machine is checked against a simulated badge (`python3 -m unittest discover -s tests -v`). A still image and the Painted Base loop were also sent to a physical E87, and the badge closed both sessions with status SUCCESS. A passing unit test is not, by itself, proof that a real badge accepted a file.
 
@@ -79,9 +79,19 @@ There is no login. Requests are same-origin because the relay serves the page, o
 | `--static PATH` | Built web app directory. Default is `web/dist` when `index.html` is there. |
 | `--no-watch` | Do not scan until a request needs the badge. |
 
+## BG02
+
+A badge named BG02 is a different board from the E87, E92, L8, and X9. The unit this relay was written against is an LJ733_MB_V1.5, firmware V35922, with a 240×240 screen and the SuperBand app. The relay sends that badge a 240×240 JPEG or a 240×240 AVI on its Nordic UART.
+
+Chrome still has Web Bluetooth, so opening this page in Chrome uses the E87 picker and the BG02 never appears. Add `?relay=1` to the address. Safari and Firefox already use the relay.
+
+The hosted site cannot drive this badge. The radio has to be on the computer running this process.
+
+If an E87-style badge is also advertising, the relay keeps the first matching name. Turn the other badge off when this one is the target.
+
 ## What this is not
 
-This relay drives the round Jieli badges (E87, E92, L8, X9, and badges that advertise as LED Badge). It does not speak the protocol used by square scrolling-text panels.
+This relay drives the round Jieli badges (E87, E92, L8, X9, and badges that advertise as LED Badge) and the LJ733 BG02 above. It does not speak the protocol used by square scrolling-text panels.
 
 The old `badge_magic` repository is gone. Living tools for a different family of 11x44 and 12x48 LED name badges are [led-name-badge-ls32](https://github.com/fossasia/led-name-badge-ls32) and [Badge Magic](https://github.com/fossasia/badgemagic-app). Do not flash that firmware onto a round badge. The Badge Magic firmware notes say flashing the wrong board can brick it.
 

@@ -14,9 +14,17 @@
     onResult: (avi: Uint8Array, fps: number) => void
     busy: boolean
     isWriting: boolean
+    outputWidth?: number
+    outputHeight?: number
   }
 
-  let { onResult, busy = $bindable(false), isWriting }: Props = $props()
+  let {
+    onResult,
+    busy = $bindable(false),
+    isWriting,
+    outputWidth = E87_IMAGE_WIDTH,
+    outputHeight = E87_IMAGE_HEIGHT,
+  }: Props = $props()
 
   let fileInput: HTMLInputElement | null = $state(null)
   let dragOver = $state(false)
@@ -60,12 +68,16 @@
       // Fit frames to budget
       const fitted = await fitJpegFramesToBudget(
         frames.jpegFrames,
-        E87_IMAGE_WIDTH,
-        E87_IMAGE_HEIGHT,
+        outputWidth,
+        outputHeight,
         MAX_UPLOAD_BYTES,
       )
 
-      const avi = buildMjpgAvi(fitted.frames, { fps: frames.fps })
+      const avi = buildMjpgAvi(fitted.frames, {
+        fps: frames.fps,
+        width: outputWidth,
+        height: outputHeight,
+      })
       outputSize = formatBytes(avi.length)
 
       if (!fitted.fits) {

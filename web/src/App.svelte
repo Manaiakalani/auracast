@@ -188,6 +188,9 @@
   const saved = loadSettings()
 
   const debugMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug')
+  // Chrome has Web Bluetooth, so a BG02 session has to opt into the relay.
+  // The flag also fixes the frame at 240, which is this badge's screen.
+  const relayOverride = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('relay') === '1'
 
   // ─── URL share params ────────────────────────────────────────────────
   // ?mode=pattern&pattern=plasma&frames=24&fps=12
@@ -209,7 +212,7 @@
   // HTTP fallback: browsers without Web Bluetooth poll the same-origin Python
   // relay (GET /api/status, POST /api/blob). See relay/README.md.
   // Same UI, different wire - set automatically based on browser capability.
-  const hasWebBluetooth = typeof navigator !== 'undefined' && 'bluetooth' in navigator
+  const hasWebBluetooth = typeof navigator !== 'undefined' && 'bluetooth' in navigator && !relayOverride
   let httpConn: { http: true; address: string } | null = $state(null)
 
   let conn: E87Connection | null = $state(null)
@@ -234,8 +237,8 @@
   let brightnessDebounceTimer: ReturnType<typeof setTimeout> | null = null
   let screenWidth = $state<number | null>(null)
   let screenHeight = $state<number | null>(null)
-  let pictureWidth = $state(E87_IMAGE_WIDTH)
-  let pictureHeight = $state(E87_IMAGE_HEIGHT)
+  let pictureWidth = $state(relayOverride ? 240 : E87_IMAGE_WIDTH)
+  let pictureHeight = $state(relayOverride ? 240 : E87_IMAGE_HEIGHT)
 
   // Live "badge online" indicator. In HTTP mode we poll /api/status; in
   // BLE mode the device is either GATT-connected (online) or not.
@@ -584,7 +587,7 @@
       } else if (fitted.quality < 1) {
         log(`Auto-shrunk to JPEG quality ${fitted.quality.toFixed(2)} to fit ${formatBytes(MAX_UPLOAD_BYTES)} budget.`)
       }
-      const avi = buildMjpgAvi(fitted.frames, { fps: patternFps })
+      const avi = buildMjpgAvi(fitted.frames, { fps: patternFps, width: out.width, height: out.height })
       const label = `${pat.name} · ${patternFrameCount} frames @ ${patternFps}fps`
       if (fitted.fits) setPatternCache(cacheKey, { avi, fps: patternFps, label })
       return { avi, label, fits: fitted.fits }
@@ -604,8 +607,8 @@
         const r = await fetch('/api/status')
         if (!r.ok) throw new Error(`relay returned ${r.status}`)
         const d = await r.json()
-        httpConn = { http: true, address: d.address ?? 'badge' }
-        status = `Connected via the Python relay (${d.address ?? 'badge'})`
+        httpConn = { http: true, address: d.name ?? d.address ?? 'badge' }
+        status = `Connected via the Python relay (${d.name ?? d.address ?? 'badge'})`
         log(status)
       } catch (error) {
         status = `Python relay unreachable at /api/status. Start it with python3 -m auracast_relay and open the page it serves. (${(error as Error).message})`
@@ -1242,17 +1245,17 @@
       frames: isStill ? 1 : textFrames,
       fps: textFps,
     })
-    if (isStill) {
-      return { bytes: frames[0], isStill: true }
-    }
     const out = getOutputFrameSize()
+    if (isStill) {
+      return { bytes: await resizeJpegToOutput(frames[0], out), isStill: true }
+    }
     const fitted = await fitJpegFramesToBudget(frames, out.width, out.height, MAX_UPLOAD_BYTES, log)
     if (!fitted.fits) {
       log(`⚠️ Could not fit text "${text}" under ${formatBytes(MAX_UPLOAD_BYTES)} (got ${formatBytes(fitted.totalBytes)}).`)
     } else if (fitted.quality < 1) {
       log(`Auto-shrunk text frames to JPEG quality ${fitted.quality.toFixed(2)} to fit budget.`)
     }
-    return { bytes: buildMjpgAvi(fitted.frames, { fps: textFps }), isStill: false }
+    return { bytes: buildMjpgAvi(fitted.frames, { fps: textFps, width: out.width, height: out.height }), isStill: false }
   }
 
   async function generateTextStill(): Promise<void> {
@@ -1829,10 +1832,11 @@
         progressLabel = `Uploading ${formatBytes(payload.length)} via the Python relay…`
         progress = 5
         const fd = new FormData()
-        const filename = preparedIsStillImage ? 'still.jpg' : 'frames.avi'
-        const mime = preparedIsStillImage ? 'image/jpeg' : 'video/avi'
+        const still = uploadModeForDevice === 'image'
+        const filename = still ? 'still.jpg' : 'frames.avi'
+        const mime = still ? 'image/jpeg' : 'video/avi'
         fd.append('file', new Blob([new Uint8Array(payload)], { type: mime }), filename)
-        fd.append('kind', preparedIsStillImage ? 'still' : 'animated')
+        fd.append('kind', still ? 'still' : 'animated')
         // Real progress comes from polling /api/status while the request
         // is in flight. The relay reports percent and byte counts there.
         const httpAbort = new AbortController()
@@ -2540,6 +2544,8 @@
                   <GifMode
                     {isWriting}
                     bind:busy={gifBusy}
+                    outputWidth={pictureWidth}
+                    outputHeight={pictureHeight}
                     onResult={handleGifResult}
                   />
                 {/if}

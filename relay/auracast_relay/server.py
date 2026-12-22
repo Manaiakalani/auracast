@@ -120,6 +120,7 @@ class RelayState:
                 "state": self.state,
                 "detail": self.detail,
                 "address": self.address,
+                "name": self.name,
                 "progress": progress,
             }
 
@@ -474,6 +475,7 @@ class Relay:
                     )
                 except Exception as exc:
                     message = str(exc) or exc.__class__.__name__
+                    print(f"[relay] Upload failed: {message}", flush=True)
                     relay.state.set_phase("error", message)
                     handler._json(500, {"detail": message})
                     return

@@ -1,8 +1,10 @@
-"""Bleak adapter for the E87 / E92 / L8 / X9 badge.
+"""Bleak adapter for E87-family badges and the LJ733 BG02.
 
-Discovery follows the same service and characteristic candidates as
+E87 discovery follows the service and characteristic candidates in
 web/src/lib/e87-protocol.ts. A still image and the Painted Base loop were
-written to a physical E87 from this machine. Unit tests still use a simulated badge.
+written to a physical E87 from this machine. BG02 is a separate sender for a
+240×240 JPEG or AVI. It has no Qix FD02 characteristic. Unit tests still use
+a simulated badge.
 """
 
 from __future__ import annotations
@@ -11,10 +13,11 @@ import threading
 import time
 from dataclasses import dataclass
 
+from .bg02 import read_dial_info, write_bg02
 from .link import Link
 from .upload import UploadError, ensure_auth, write_file
 
-NAME_PREFIXES = ("e87", "e92", "l8", "x9", "led badge")
+NAME_PREFIXES = ("e87", "e92", "l8", "x9", "led badge", "bg02")
 
 SERVICE_CANDIDATES = (
     "ae00",
@@ -32,6 +35,12 @@ NOTIFY_CANDIDATES = (
     "c2e6fd03-e966-1000-8000-bef9c223df6a",
     "c2e6fd05-e966-1000-8000-bef9c223df6a",
 )
+NUS_SERVICE = "7e400001-b5a3-f393-e0a9-e50e24dcca9d"
+NUS_TX = "7e400002-b5a3-f393-e0a9-e50e24dcca9d"
+NUS_NOTIFY = (
+    "7e400003-b5a3-f393-e0a9-e50e24dcca9d",
+    "7e400004-b5a3-f393-e0a9-e50e24dcca9d",
+)
 
 
 def _norm(value: str) -> str:
@@ -48,6 +57,10 @@ def name_matches(name: str | None) -> bool:
         return False
     lowered = name.lower()
     return any(lowered.startswith(prefix) for prefix in NAME_PREFIXES)
+
+
+def is_bg02_name(name: str | None) -> bool:
+    return bool(name) and name.lower().startswith("bg02")
 
 
 @dataclass
@@ -109,7 +122,93 @@ def _services_of(client):
     return list(services)
 
 
-async def open_link(client, log) -> BleakLink:
+def _has_service(client, token: str) -> bool:
+    return any(_matches(service.uuid, (token,)) for service in _services_of(client))
+
+
+def _has_fd02(client) -> bool:
+    for service in _services_of(client):
+        for char in getattr(service, "characteristics", []) or []:
+            if _matches(char.uuid, CONTROL_CANDIDATES):
+                return True
+    return False
+
+
+def is_bg02_gatt(client) -> bool:
+    """AE00 and the LJ733 UART are present, and the E87 Qix control point is not."""
+    return _has_service(client, "ae00") and _has_service(client, NUS_SERVICE) and not _has_fd02(client)
+
+
+class Bg02Link(Link):
+    """Nordic UART writer. There is no Qix control characteristic on this board."""
+
+    def __init__(self, client, write_char, notify_chars) -> None:
+        super().__init__()
+        self.client = client
+        self.write_char = write_char
+        self.notify_chars = list(notify_chars)
+
+    def _on_notify(self, _sender, data) -> None:
+        self.receive(bytes(data))
+
+    async def start(self) -> None:
+        for char in self.notify_chars:
+            await self.client.start_notify(char, self._on_notify)
+
+    async def stop(self) -> None:
+        for char in self.notify_chars:
+            try:
+                await self.client.stop_notify(char)
+            except Exception:
+                pass
+
+    async def write_data(self, data: bytes) -> None:
+        props = set(getattr(self.write_char, "properties", []) or [])
+        response = "write-without-response" not in props
+        await self.client.write_gatt_char(self.write_char, data, response=response)
+
+    async def write_control(self, data: bytes) -> None:
+        raise UploadError("BG02 has no Qix control channel.")
+
+
+async def open_bg02_link(client, log) -> Bg02Link:
+    writable = []
+    notifiable = []
+    for service in _services_of(client):
+        chars = list(getattr(service, "characteristics", []) or [])
+        log(f"Service {service.uuid} exposes {len(chars)} characteristic(s).")
+        for char in chars:
+            props = set(char.properties or [])
+            if "write" in props or "write-without-response" in props:
+                writable.append(char)
+            if "notify" in props or "indicate" in props:
+                notifiable.append(char)
+    write = next((char for char in writable if _matches(char.uuid, (NUS_TX,))), None)
+    if write is None:
+        raise UploadError("BG02 requires the 7e400002 UART writer.")
+    chosen = [char for char in notifiable if _matches(char.uuid, NUS_NOTIFY)]
+    if not chosen:
+        raise UploadError("BG02 requires a 7e400003 or 7e400004 notify characteristic.")
+    log(f"Selected BG02 write: {write.uuid}")
+    for char in chosen:
+        log(f"Selected BG02 notify: {char.uuid}")
+    mtu = getattr(client, "mtu_size", None)
+    if mtu:
+        log(f"ATT MTU: {mtu}")
+    link = Bg02Link(client, write, chosen)
+    await link.start()
+    return link
+
+
+async def open_link(client, log, name: str | None = None) -> Link:
+    bg02_name = is_bg02_name(name)
+    bg02_gatt = is_bg02_gatt(client)
+    if bg02_name or bg02_gatt:
+        if bg02_name and not bg02_gatt:
+            raise UploadError(
+                "BG02 is missing the LJ733 UART (7e400001) or still exposes the E87 Qix control point."
+            )
+        return await open_bg02_link(client, log)
     writable = []
     notifiable = []
     for service in _services_of(client):
@@ -206,7 +305,7 @@ class BleakSession:
         if not client.is_connected:
             raise UploadError(f"Could not connect to {sight.name}.")
         try:
-            link = await open_link(client, log)
+            link = await open_link(client, log, name=sight.name)
         except Exception:
             try:
                 await client.disconnect()
@@ -225,7 +324,10 @@ class BleakSession:
         async with self._ble:
             client, link = await self._connect(sight, log)
             try:
-                await ensure_auth(link, log)
+                if is_bg02_name(sight.name):
+                    await read_dial_info(link, log)
+                else:
+                    await ensure_auth(link, log)
             finally:
                 try:
                     await link.stop()
@@ -245,16 +347,26 @@ class BleakSession:
             log(f"Connecting to {sight.name} ({sight.address})...")
             client, link = await self._connect(sight, log)
             try:
-                await write_file(
-                    link,
-                    payload,
-                    kind=kind,
-                    log=log,
-                    on_progress=on_progress,
-                    cancel=cancel,
-                    language=language,
-                    pace=True,
-                )
+                if is_bg02_name(sight.name):
+                    await write_bg02(
+                        link,
+                        payload,
+                        kind=kind,
+                        log=log,
+                        on_progress=on_progress,
+                        cancel=cancel,
+                    )
+                else:
+                    await write_file(
+                        link,
+                        payload,
+                        kind=kind,
+                        log=log,
+                        on_progress=on_progress,
+                        cancel=cancel,
+                        language=language,
+                        pace=True,
+                    )
             finally:
                 try:
                     await link.stop()
@@ -282,7 +394,7 @@ class BleakSession:
         if hit is None:
             return {
                 "verdict": "no-badge",
-                "detail": "No E87, E92, L8, X9, or LED Badge advertisement.",
+                "detail": "No E87, E92, L8, X9, LED Badge, or BG02 advertisement.",
                 "scan_seconds": scan_seconds,
                 "scan_found": False,
                 "connect_seconds": None,
@@ -304,7 +416,11 @@ class BleakSession:
             }
         return {
             "verdict": "connect-ok",
-            "detail": f"Authenticated to {hit.name}. No file was sent on this probe. A still image and the Painted Base loop were uploaded to a physical E87 from this relay.",
+            "detail": (
+                f"Read the screen size from {hit.name}. No file was sent on this probe."
+                if is_bg02_name(hit.name)
+                else f"Authenticated to {hit.name}. No file was sent on this probe. A still image and the Painted Base loop were uploaded to a physical E87 from this relay."
+            ),
             "scan_seconds": scan_seconds,
             "scan_found": True,
             "connect_seconds": round(time.monotonic() - connect_started, 2),
