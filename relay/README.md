@@ -83,7 +83,7 @@ There is no login. Requests are same-origin because the relay serves the page, o
 
 A badge named BG02 is a different board from the E87, E92, L8, and X9. The unit this relay was written against is an LJ733_MB_V1.5, firmware V35922, with a 240×240 screen and the SuperBand app. The relay sends that badge a 240×240 JPEG or a 240×240 AVI on its Nordic UART.
 
-Chrome still has Web Bluetooth, so opening this page in Chrome uses the E87 picker and the BG02 never appears. Add `?relay=1` to the address. Safari and Firefox already use the relay.
+Build `web/dist` first (`cd ../web && npm install && npm run build`), then start this process. Open the printed address with `?relay=1` in every browser. That flag selects the relay and a 240×240 frame. Without it, Chrome uses the E87 picker and the picture is the wrong size for this badge. The steps are in the [root README](../README.md#bg02).
 
 The hosted site cannot drive this badge. The radio has to be on the computer running this process.
 

@@ -134,30 +134,55 @@ Square and rectangular scrolling-text badges (the old note cited 64x16 and 32x8 
 
 ## BG02
 
-Some round badges advertise as **BG02**. They show up in the same AliExpress and Amazon searches as the E87 pins, and the case looks the same. The hardware and the software are their own thing.
+A BG02 looks like the round E87 pins and is a different product. The board, the screen, the app in the box, and the Bluetooth conversation are all different. The public website sends pictures to the E87 family. A BG02 needs AuraCast running on a computer that has a Bluetooth radio.
 
 | | E87, E92, L8, X9 | BG02 |
 |---|---|---|
-| Board | Jieli, the chip those listings share | LJ733. A unit bought for this project reads LJ733_MB_V1.5, firmware V35922 |
+| Board | The Jieli chip those listings share | LJ733. The unit tested here is LJ733_MB_V1.5, firmware V35922 |
 | Screen | 368×368 circle | 240×240 |
 | App in the box | Zrun, HiBadge, or LED Badge | SuperBand |
-| How AuraCast reaches it | Chrome talks to the badge directly | A computer runs the [Python relay](relay/README.md). The live website's Connect button does not list this badge |
+| Bluetooth | The protocol the website speaks directly | A Nordic UART. The website's Connect list does not include this name |
+| Where you open AuraCast | [The public site](https://manaiakalani.github.io/auracast/) | On your computer, through the [Python relay](relay/README.md) |
+| What you can send | Photo, GIF, text, pattern, video, QR code | The same kinds of files. A GIF or video is converted to a short animation first, which is the file this badge plays |
 
-The relay can send a photo, a QR code, text, a pattern, a short GIF, or a short video. GIFs and video go out as a short animation file, which is the file this badge plays. Those sends were tried on a real BG02 and the badge accepted each one.
+### Send an image to an E87-style badge
 
-The page at [manaiakalani.github.io/auracast](https://manaiakalani.github.io/auracast/) speaks the E87 protocol. This badge does not, so that page cannot drive it.
+Nothing to install. A push to `main` publishes this site on GitHub Pages, and that site is the app.
 
-On a computer with Bluetooth:
+1. Wake the badge with the side button.
+2. Open [AuraCast](https://manaiakalani.github.io/auracast/) in Chrome, Edge, Brave, Arc, or Opera.
+3. Click **Connect** and pick the badge.
+4. Choose **Image**, pick a photo, and click **Send**.
+
+### Send an image to a BG02
+
+The public site cannot reach this badge. You run the page and the relay on the computer that has Bluetooth. There is no second website to deploy.
+
+Python 3.11 or newer is required. The Bluetooth library does not install on macOS system Python 3.9.
 
 ```bash
-cd relay
+git clone https://github.com/Manaiakalani/auracast.git
+cd auracast/web
+npm install
+npm run build
+
+cd ../relay
 python3 -m pip install -r requirements.txt
 python3 -m auracast_relay
 ```
 
-Open the address it prints. In Chrome, Edge, Brave, Arc, or Opera, add `?relay=1` so the page uses the relay and builds a 240 frame. Wake the badge with the side button, click **Connect**, then **Send**.
+Then:
 
-If another supported badge is awake nearby, the relay connects to whichever name it sees first. Turn the other one off when you mean to talk to the BG02.
+1. Open the address the relay prints, and add `?relay=1`. On the same computer that is `http://127.0.0.1:8787/?relay=1`. The flag tells every browser to use the relay and to build a 240×240 image. Without it, Chrome tries the E87 Bluetooth picker and the picture is the wrong size.
+2. Wake the BG02 with the side button. Turn any other badge off. The relay connects to the first matching name it hears.
+3. Click **Connect**.
+4. Choose **Image**, pick a photo, and click **Send**.
+
+The badge keeps each picture. The side button cycles through them. AuraCast has no command to erase that storage.
+
+A photo, a QR code, text, a pattern, a short GIF, and a short video were sent to a real BG02, and the badge accepted each one.
+
+For a phone on the same Wi-Fi, start the relay with `--lan` and open the address it prints, still with `?relay=1`. The phone only loads the page. The computer's radio sends the picture. `--lan` has no password, so use a network you trust.
 
 ---
 
@@ -178,7 +203,7 @@ Safari, Firefox, and iOS Chrome cannot open a Bluetooth connection to the badge.
 2. For an iPhone, add `--lan` and open the Wi-Fi address the relay prints. The phone does not talk to the badge. The computer's radio does. `--lan` has no password, so use a network you trust. That address is plain HTTP, so iOS may not install the service worker. Add to Home Screen from a Chromium browser on HTTPS when you want the installed app. The relay page itself still loads.
 3. `cd web && npm run build` once so the relay can serve `web/dist`. On the same Mac, `npm run dev` proxies `/api` to `127.0.0.1:8787`. Restart the dev server if it was already running when that proxy was added.
 
-The page calls `GET /api/status`, `POST /api/blob`, `POST /api/cancel`, `GET /api/diagnostics`, and `POST /api/cache/bust`. A still image and the Painted Base loop were sent to a physical E87. The unit tests still use a simulated badge. Chrome, Edge, Brave, Arc, and Opera on desktop or Android still connect directly and do not need the relay.
+The page calls `GET /api/status`, `POST /api/blob`, `POST /api/cancel`, `GET /api/diagnostics`, and `POST /api/cache/bust`. A still image and the Painted Base loop were sent to a physical E87. The unit tests still use a simulated badge. Chrome, Edge, Brave, Arc, and Opera on desktop or Android connect directly for an E87-style badge and do not need the relay. A BG02 is the exception, including in Chrome. See [BG02](#bg02).
 
 ---
 
