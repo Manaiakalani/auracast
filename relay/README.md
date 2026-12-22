@@ -87,7 +87,9 @@ Build `web/dist` first (`cd ../web && npm install && npm run build`), then start
 
 The hosted site cannot drive this badge. The radio has to be on the computer running this process.
 
-If an E87-style badge is also advertising, the relay keeps the first matching name. Turn the other badge off when this one is the target.
+Close SuperBand, or turn the phone's Bluetooth off, before Connect. While that app holds the badge, this computer will not see it. If an E87-style badge is also advertising, the relay keeps the first matching name. Turn the other badge off when this one is the target.
+
+SuperBand uploads a 240×240 JPEG, or a 240×240 AVI when the picture moves. This relay sends those same two files. It does not flash firmware, copy a picture to a second badge, or start the find-me flash and beep.
 
 ## What this is not
 

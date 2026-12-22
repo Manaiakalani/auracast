@@ -1,7 +1,9 @@
 # AuraCast web app
 
 Small Svelte 5 app to send images, video, text, patterns and QR codes to a
-Jieli-based BLE LED badge.
+Jieli-based BLE LED badge. A BG02, which ships with SuperBand, is a different
+board. Chrome reaches it only through the Python relay and `?relay=1`. See
+the [root README](../README.md#bg02).
 
 - Primary GATT service: `0xAE00` (data) + `0xFD00` (control)
 - Protocol notes live in [PROTOCOL.md](../PROTOCOL.md). The [root README](../README.md) is the user guide.

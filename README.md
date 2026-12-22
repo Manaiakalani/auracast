@@ -43,7 +43,7 @@ Upload custom images, GIFs, animations, scrolling text, patterns, and QR codes: 
 >
 > The stock **Zrun** app (also shipped as "LED Badge", "HiBadge", "Badgy") is buggy, ad-filled, and barely works on iOS. AuraCast is the open-source replacement.
 >
-> A badge that advertises as **BG02** looks like these and is a different device. Different board, different screen, different app, different Bluetooth. See [BG02](#bg02).
+> A badge that advertises as **BG02** looks like these and is a different device. It ships with **SuperBand**, not Zrun. Different board, different screen, different app, different Bluetooth. See [BG02](#bg02).
 
 ---
 
@@ -79,6 +79,8 @@ That's it. The image appears on your badge in seconds.
 | 🌗 | **Material 3 design** | Dark/light theme with M3 Expressive design tokens. |
 | 📲 | **PWA install** | Home-screen install from Chromium on HTTPS. The relay's plain HTTP address on a phone can skip the service worker. The page still runs. |
 | 🔒 | **Fully private** | Zero analytics. Zero cookies. Zero tracking. Zero network requests beyond your own badge. |
+
+Battery, brightness, and the 368×368 size are the E87-style badges. A BG02 is 240×240, comes with SuperBand, and uses the relay. See [BG02](#bg02).
 
 <div align="center">
 <table>
@@ -174,13 +176,28 @@ python3 -m auracast_relay
 Then:
 
 1. Open the address the relay prints, and add `?relay=1`. On the same computer that is `http://127.0.0.1:8787/?relay=1`. The flag tells every browser to use the relay and to build a 240×240 image. Without it, Chrome tries the E87 Bluetooth picker and the picture is the wrong size.
-2. Wake the BG02 with the side button. Turn any other badge off. The relay connects to the first matching name it hears.
+2. Close SuperBand, or turn Bluetooth off on the phone running it. While that app holds the badge, the computer cannot see it. Wake the BG02 with the side button. Turn any other badge off. The relay connects to the first matching name it hears.
 3. Click **Connect**.
 4. Choose **Image**, pick a photo, and click **Send**.
 
 The badge keeps each picture. The side button cycles through them. AuraCast has no command to erase that storage.
 
 A photo, a QR code, text, a pattern, a short GIF, and a short video were sent to a real BG02, and the badge accepted each one.
+
+### How this differs from SuperBand
+
+SuperBand is the iPhone and Android app sold with this badge. It is not Zrun with a new icon. The upload in AuraCast is the one SuperBand uses: a 240×240 photo, or a short 240×240 animation for anything that moves. A GIF or a video is converted before it is sent. Cropping and the preview happen in the page, then the file goes to the badge.
+
+| | SuperBand | AuraCast on a BG02 |
+|---|---|---|
+| Who holds Bluetooth | The phone app. Close it before Connect, or the computer will not see the badge | The computer running the relay |
+| Photo | 240×240 JPEG | The same |
+| GIF, video, pattern, text | Converted to a short animation | The same conversion. You pick the file in the page |
+| Firmware update | Not part of the session we captured | AuraCast does not flash this badge |
+| Copy a picture from one badge to another | Not part of the session we captured | Not supported |
+| Find the badge | SuperBand can flash the screen and play a beep | AuraCast does not send that. On this badge it keeps going until the side button stops it |
+| Saved pictures | The side button cycles them | The same. AuraCast cannot erase them |
+| Battery and brightness in this page | Not shown here | The AuraCast readout and slider are the E87 connection. They stay empty on a BG02 session |
 
 For a phone on the same Wi-Fi, start the relay with `--lan` and open the address it prints, still with `?relay=1`. The phone only loads the page. The computer's radio sends the picture. `--lan` has no password, so use a network you trust.
 
@@ -271,11 +288,13 @@ auracast/
 | Ads, account signup, telemetry | Zero ads, zero tracking, zero accounts, fully local |
 | Closed source | MIT-licensed, fully auditable, PRs welcome |
 
+That table is the E87 family and the Zrun app. A BG02 comes with SuperBand, which is a different app on a different board. See [BG02](#bg02).
+
 ---
 
 ## Protocol Documentation
 
-The complete BLE protocol reverse-engineering, every byte of the FE/DC/BA framing, Jieli RCSP authentication handshake, file metadata, windowed data transfer, CRC, and capture format, lives in **[PROTOCOL.md](./PROTOCOL.md)**.
+The complete BLE protocol reverse-engineering for the E87 family, every byte of the FE/DC/BA framing, Jieli RCSP authentication handshake, file metadata, windowed data transfer, CRC, and capture format, lives in **[PROTOCOL.md](./PROTOCOL.md)**. That document is the Zrun capture. SuperBand on a BG02 uses a different upload, described in [BG02](#bg02).
 
 ---
 

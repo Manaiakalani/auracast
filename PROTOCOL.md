@@ -4,6 +4,8 @@
 > Derived from Apple PacketLogger captures and Zrun APK decompilation.
 >
 > For the web app and user-facing documentation, see the main [README](./README.md).
+>
+> A BG02 running the SuperBand app is not this protocol. That badge is a 240×240 LJ733 board. The difference and the setup are in the [README](./README.md#bg02).
 
 ---
 
