@@ -2,8 +2,9 @@
 
 E87 discovery follows the service and characteristic candidates in
 web/src/lib/e87-protocol.ts. A still image and the Painted Base loop were
-written to a physical E87 from this machine. BG02 is a separate sender: it
-has no Qix FD02 characteristic. Unit tests still use a simulated badge.
+written to a physical E87 from this machine. BG02 is a separate sender for a
+240×240 JPEG or AVI. It has no Qix FD02 characteristic. Unit tests still use
+a simulated badge.
 """
 
 from __future__ import annotations

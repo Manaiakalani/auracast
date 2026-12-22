@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import http.client
 import json
+import struct
 import subprocess
 import sys
 import tempfile
@@ -25,8 +26,10 @@ sys.path.insert(0, str(ROOT))
 
 from auracast_relay.auth import get_encrypted_auth_data  # noqa: E402
 from auracast_relay.bg02 import (  # noqa: E402
+    MID4_AVI,
     PREPARE,
     att_pieces,
+    avi_size,
     bg02_file,
     chunk_frame,
     finish_frame,
@@ -469,6 +472,65 @@ class Bg02Tests(unittest.TestCase):
         with self.assertRaises(UploadError) as caught:
             asyncio.run(run())
         self.assertIn("240×240", str(caught.exception))
+
+    def _avi(self, width: int, height: int) -> bytes:
+        data = struct.pack("<10I", 500_000, 0, 0, 0x0910, 12, 0, 1, 0, width, height) + bytes(16)
+        chunk = b"avih" + struct.pack("<I", len(data)) + data
+        body = b"AVI " + chunk
+        return b"RIFF" + struct.pack("<I", len(body)) + body
+
+    def test_avi_start_matches_superband_motion(self) -> None:
+        # The 210452-byte clip SuperBand sent. Twelve frames, 240×240, status 2.
+        self.assertEqual(
+            start_frame(210452, MID4_AVI).hex(),
+            "cd00161f01020011000015a20108ffffff0003361400000000",
+        )
+        clip = self._avi(240, 240)
+        self.assertEqual(avi_size(clip), (240, 240))
+
+    def test_avi_upload_uses_the_motion_block(self) -> None:
+        clip = self._avi(240, 240)
+        link = Bg02Script()
+
+        async def run() -> None:
+            await asyncio.wait_for(
+                write_bg02(
+                    link,
+                    clip,
+                    kind="animated",
+                    log=lambda _msg: None,
+                    on_progress=lambda _sent, _total: None,
+                    cancel=lambda: False,
+                    ack_timeout=0.5,
+                ),
+                timeout=5,
+            )
+
+        asyncio.run(run())
+        file_len = len(bg02_file(clip))
+        self.assertEqual(link.frames[1], start_frame(file_len, MID4_AVI))
+        self.assertEqual(link.frames[-1][3:6], bytes((0x1F, 0x01, 0x03)))
+
+    def test_rejects_a_368_avi_and_a_gif(self) -> None:
+        wide = self._avi(368, 368)
+        self.assertEqual(avi_size(wide), (368, 368))
+
+        async def send(payload: bytes) -> None:
+            await write_bg02(
+                Bg02Script(),
+                payload,
+                kind="animated",
+                log=lambda _msg: None,
+                on_progress=lambda _sent, _total: None,
+                cancel=lambda: False,
+            )
+
+        with self.assertRaises(UploadError) as caught:
+            asyncio.run(send(wide))
+        self.assertIn("240×240", str(caught.exception))
+        with self.assertRaises(UploadError) as caught:
+            asyncio.run(send(b"GIF89a" + bytes(16)))
+        self.assertIn("AVI", str(caught.exception))
 
 
 class FakeSession:

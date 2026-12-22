@@ -1,15 +1,18 @@
-"""LJ733 / BG02 still upload over the FitPro UART.
+"""LJ733 / BG02 upload over the FitPro UART.
 
-SuperBand on the iPhone sent one 240×240 JPEG to this badge on 2026-12-21.
-The badge answered the finish with status 2. The file is a 4-byte big-endian
-JPEG length followed by the JPEG. Chunks carry a 32-bit sum of the sequence
-bytes plus the file bytes in that chunk. The finish carries the 32-bit sum of
-the file alone. This module does not send find-device or an OTA command.
+SuperBand on the iPhone sent 240×240 files to this badge on 2026-12-21.
+Stills are JPEG and use mid4 15 a2 02 08. Motion is an AVI, not a GIF, and
+uses mid4 15 a2 01 08. The badge answered each finish with status 2. The
+file is a 4-byte big-endian length followed by the JPEG or AVI. Chunks
+carry a 32-bit sum of the sequence bytes plus the file bytes in that chunk.
+The finish carries the 32-bit sum of the file alone. This module does not
+send find-device or an OTA command.
 """
 
 from __future__ import annotations
 
 import asyncio
+import struct
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -17,8 +20,10 @@ from dataclasses import dataclass
 from .link import Link
 from .upload import UploadError, _listen, _wait
 
-# Captured start used this block, not the DG01 capture's 15 a2 00 08.
-MID4 = bytes.fromhex("15a20208")
+# Captured still start. Motion uses the other block. Neither is the DG01 15 a2 00 08.
+MID4_STILL = bytes.fromhex("15a20208")
+MID4_AVI = bytes.fromhex("15a20108")
+MID4 = MID4_STILL
 # SuperBand put 5000 file bytes in the first chunk and the rest in the second.
 CHUNK_FILE_BYTES = 5000
 # Each logical frame was split into 502-byte write-without-response pieces.
@@ -100,8 +105,25 @@ def jpeg_size(jpeg: bytes) -> tuple[int, int] | None:
     return None
 
 
-def start_frame(file_len: int) -> bytes:
-    payload = bytes((0, 0)) + MID4 + bytes((0xFF, 0xFF, 0xFF))
+def is_avi(blob: bytes) -> bool:
+    return len(blob) >= 12 and blob[:4] == b"RIFF" and blob[8:12] == b"AVI "
+
+
+def avi_size(blob: bytes) -> tuple[int, int] | None:
+    """Return avih width and height when this RIFF form is an AVI."""
+    if not is_avi(blob):
+        return None
+    index = blob.find(b"avih")
+    if index < 0 or index + 48 > len(blob):
+        return None
+    width, height = struct.unpack_from("<II", blob, index + 8 + 32)
+    if width <= 0 or height <= 0:
+        return None
+    return width, height
+
+
+def start_frame(file_len: int, mid4: bytes = MID4_STILL) -> bytes:
+    payload = bytes((0, 0)) + mid4 + bytes((0xFF, 0xFF, 0xFF))
     payload += file_len.to_bytes(4, "big") + bytes(4)
     return fitpro_frame(0x1F, 0x02, payload)
 
@@ -173,9 +195,30 @@ async def _wait_status(
     await _wait(queue, found, timeout, label, log, cancel)
 
 
+def _bg02_transfer(payload: bytes, kind: str) -> tuple[bytes, bytes, str]:
+    """Return the length-prefixed file, the start block, and a short label."""
+    if kind == "still":
+        if not payload.startswith(b"\xff\xd8") or not payload.endswith(b"\xff\xd9"):
+            raise UploadError("BG02 stills are JPEG files.")
+        size = jpeg_size(payload)
+        if size is not None and size != (240, 240):
+            raise UploadError(f"BG02 stills are 240×240 JPEG files. This one is {size[0]}×{size[1]}.")
+        return bg02_file(payload), MID4_STILL, "JPEG"
+    if kind == "animated":
+        if payload.startswith(b"GIF87a") or payload.startswith(b"GIF89a"):
+            raise UploadError("BG02 motion is an AVI. The phone converts a GIF before sending.")
+        if not is_avi(payload):
+            raise UploadError("BG02 motion is an AVI file.")
+        size = avi_size(payload)
+        if size is not None and size != (240, 240):
+            raise UploadError(f"BG02 motion is a 240×240 AVI. This one is {size[0]}×{size[1]}.")
+        return bg02_file(payload), MID4_AVI, "AVI"
+    raise UploadError("BG02 accepts a still JPEG or an AVI.")
+
+
 async def write_bg02(
     link: Link,
-    jpeg: bytes,
+    payload: bytes,
     *,
     kind: str,
     log: Callable[[str], None],
@@ -185,21 +228,14 @@ async def write_bg02(
     chunk_size: int = CHUNK_FILE_BYTES,
     att_piece: int = ATT_PIECE,
 ) -> None:
-    if kind != "still":
-        raise UploadError("BG02 accepts a still JPEG. Animation stays on the E87 path.")
-    if not jpeg.startswith(b"\xff\xd8") or not jpeg.endswith(b"\xff\xd9"):
-        raise UploadError("BG02 stills are JPEG files.")
-    size = jpeg_size(jpeg)
-    if size is not None and size != (240, 240):
-        raise UploadError(f"BG02 stills are 240×240 JPEG files. This one is {size[0]}×{size[1]}.")
-    file = bg02_file(jpeg)
+    file, mid4, label = _bg02_transfer(payload, kind)
     chunks = iter_chunks(file, chunk_size)
     queue, off = _listen(link)
     sent = 0
     try:
-        log(f"BG02 file is {len(file)} bytes ({len(jpeg)} bytes of JPEG, {len(chunks)} chunk(s)).")
+        log(f"BG02 file is {len(file)} bytes ({len(payload)} bytes of {label}, {len(chunks)} chunk(s)).")
         await link.write_data(PREPARE)
-        await link.write_data(start_frame(len(file)))
+        await link.write_data(start_frame(len(file), mid4))
         await _wait_status(queue, 1000, ack_timeout, "ready status 1000", log, cancel)
         for seq, piece in chunks:
             if cancel and cancel():
