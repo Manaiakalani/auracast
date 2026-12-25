@@ -253,6 +253,24 @@ python3 -m auracast_relay                  # or --lan for a phone
 
 Build `web/dist` first if you want the relay to serve the app. See [relay/README.md](relay/README.md). The unittest command talks to a simulated badge. A still image and the Painted Base loop were also sent to a physical E87.
 
+### Testing and CI
+
+```bash
+# In web/
+npm run check            # svelte-check + tsc
+npm run check:visual     # Playwright visual audit (needs `npm run preview` running)
+npm run check:patterns   # pattern content audit vs baseline
+npm run check:a11y       # axe-core accessibility audit
+
+# In relay/
+python3 -m unittest discover -s tests -v   # simulated badge, no radio
+```
+
+CI (`.github/workflows/ci.yml`) builds the web app, type-checks it, runs the relay
+tests against the simulated badge, and runs the visual, pattern, and
+accessibility audits against a preview server. Pushes to `main` deploy the web
+app to GitHub Pages via `.github/workflows/deploy-gh-pages.yml`.
+
 <details>
 <summary><strong>Project structure</strong></summary>
 
@@ -269,9 +287,13 @@ auracast/
 │   │   ├── lib/                     Components, protocol, modes
 │   │   ├── patterns/                30 procedural pattern generators
 │   │   └── ...
+│   ├── test/visual/                 Playwright visual, pattern, and a11y audits
 │   └── README.md                    Web-specific build details
 ├── protocol-understanding/  ← Raw BLE captures + analysis
-└── docs/screenshots/        ← App screenshots
+└── docs/
+    ├── assets/              ← README logos
+    ├── diagrams/            ← Architecture diagrams
+    └── screenshots/         ← App screenshots
 ```
 
 </details>
