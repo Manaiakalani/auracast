@@ -224,6 +224,15 @@ The page calls `GET /api/status`, `POST /api/blob`, `POST /api/cancel`, `GET /ap
 
 ---
 
+## Tech Stack
+
+- **Web app:** [Svelte 5](https://svelte.dev/), TypeScript, [Vite 8](https://vite.dev/), Tailwind CSS 4, Material 3 design tokens
+- **Graphics:** Three.js for procedural pattern rendering, client-side image, GIF, AVI and QR encoding
+- **Badge transport:** Web Bluetooth (Chromium) speaking the Jieli BLE protocol documented in [`PROTOCOL.md`](./PROTOCOL.md)
+- **Relay:** Python 3 with `bleak`, exposing a small local HTTP bridge for Safari, Firefox, and iPhone
+- **PWA / offline:** installable PWA with a service worker app shell; no analytics, cookies, or third-party requests
+- **Tests:** Playwright visual, pattern and axe-core accessibility audits, plus Python `unittest` relay tests
+
 ## Development
 
 ```bash
@@ -319,6 +328,15 @@ That table is the E87 family and the Zrun app. A BG02 comes with SuperBand, whic
 The complete BLE protocol reverse-engineering for the E87 family, every byte of the FE/DC/BA framing, Jieli RCSP authentication handshake, file metadata, windowed data transfer, CRC, and capture format, lives in **[PROTOCOL.md](./PROTOCOL.md)**. That document is the Zrun capture. SuperBand on a BG02 uses a different upload, described in [BG02](#bg02).
 
 ---
+
+## Contributing
+
+Issues and pull requests are welcome: new badge support, protocol findings, relay improvements, and pattern ideas are all useful.
+
+1. Open an issue first for larger changes so the approach can be discussed.
+2. In `web/`, run `npm run build`, `npm run check`, and `npm run check:no-em-dash` before opening a PR (the build runs the dash check as a prebuild step).
+3. Keep the app free of analytics, accounts, and third-party network calls; badges are configured entirely in the browser.
+4. Include the badge model and firmware version when reporting a device-specific bug.
 
 ## Credits
 
