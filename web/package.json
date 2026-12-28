@@ -22,20 +22,20 @@
     "@axe-core/playwright": "^4.14.1",
     "@material/material-color-utilities": "~0.3.0",
     "@playwright/test": "^1.66.1",
-    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tsconfig/svelte": "^5.0.9",
     "@types/node": "^22.20.8",
     "@types/qrcode": "^1.5.6",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@types/web-bluetooth": "^0.0.22",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "axe-core": "^4.11.4",
-    "svelte": "^5.61.1",
-    "svelte-check": "^4.8.1",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
@@ -44,6 +44,6 @@
     "buffer": "^6.0.3",
     "jpeg-js": "^0.4.4",
     "qrcode": "^1.5.4",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   }
 }
